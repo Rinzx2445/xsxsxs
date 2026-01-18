@@ -1,0 +1,104 @@
+-- Limpiar instancias previas
+if game.CoreGui:FindFirstChild("SpeedCycleGUI") then 
+    game.CoreGui.SpeedCycleGUI:Destroy() 
+end
+
+local player = game.Players.LocalPlayer
+local runService = game:GetService("RunService")
+local userInputService = game:GetService("UserInputService")
+
+-- Variables de estado
+local currentState = 0 -- 0 = OFF, 1 = 45, 2 = 27
+local speedValue = 0
+
+-- Crear Interfaz
+local sg = Instance.new("ScreenGui", game:GetService("CoreGui"))
+sg.Name = "SpeedCycleGUI"
+
+local btn = Instance.new("TextButton", sg)
+btn.Size = UDim2.new(0, 160, 0, 45)
+btn.Position = UDim2.new(0.5, -80, 0.2, 0)
+btn.Text = "SPEED: OFF [F]"
+btn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+btn.TextColor3 = Color3.new(1, 1, 1)
+btn.Font = Enum.Font.GothamBold
+btn.TextSize = 14
+btn.AutoButtonColor = false
+
+local corner = Instance.new("UICorner", btn)
+corner.CornerRadius = UDim.new(0, 10)
+
+-- Función de Ciclo (Lógica Principal)
+local function cycleSpeed()
+    currentState = (currentState + 1) % 3
+    
+    if currentState == 1 then
+        -- Estado 1: Velocidad 45
+        speedValue = 45
+        btn.Text = "SPEED: 45 [F]"
+        btn.BackgroundColor3 = Color3.fromRGB(255, 100, 0) -- Naranja (Rápido)
+    elseif currentState == 2 then
+        -- Estado 2: Velocidad 27
+        speedValue = 27
+        btn.Text = "SPEED: 27 [F]"
+        btn.BackgroundColor3 = Color3.fromRGB(0, 180, 100) -- Verde (Seguro)
+    else
+        -- Estado 0: OFF
+        speedValue = 0
+        btn.Text = "SPEED: OFF [F]"
+        btn.BackgroundColor3 = Color3.fromRGB(35, 35, 35) -- Gris
+    end
+end
+
+-- Lógica para la tecla F
+userInputService.InputBegan:Connect(function(input, gameProcessed)
+    if not gameProcessed and input.KeyCode == Enum.KeyCode.F then
+        cycleSpeed()
+    end
+end)
+
+-- Click en el botón
+btn.MouseButton1Click:Connect(cycleSpeed)
+
+-- Sistema de Arrastre
+local dragging, dragInput, dragStart, startPos
+btn.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        dragging = true
+        dragStart = input.Position
+        startPos = btn.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+btn.InputChanged:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+        dragInput = input
+    end
+end)
+runService.RenderStepped:Connect(function()
+    if dragging and dragInput then
+        local delta = dragInput.Position - dragStart
+        btn.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- Lógica de Velocidad Física
+runService.Heartbeat:Connect(function()
+    if currentState ~= 0 then
+        pcall(function()
+            local char = player.Character
+            local root = char and char:FindFirstChild("HumanoidRootPart")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+            
+            if root and hum and hum.MoveDirection.Magnitude > 0 then
+                root.Velocity = Vector3.new(
+                    hum.MoveDirection.X * speedValue, 
+                    root.Velocity.Y, 
+                    hum.MoveDirection.Z * speedValue
+                )
+            end
+        end)
+    end
+end)
